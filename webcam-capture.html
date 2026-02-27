@@ -33,7 +33,7 @@
     .dot.live { background: var(--danger); animation: pulse 1.4s infinite; }
     .dot.captured { background: var(--success); }
     @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
-    main { width: 100%; max-width: 1100px; padding: 50px 24px 60px; display: flex; flex-direction: column; align-items: center; gap: 50px; }
+    main { width: 100%; max-width: 1100px; padding: 50px 24px 60px; display: flex; flex-direction: column; align-items: center; gap: 40px; }
     .headline { text-align: center; }
     .headline h1 { font-size: clamp(2.5rem, 7vw, 5.5rem); font-weight: 800; line-height: 0.95; letter-spacing: -0.03em; }
     .headline h1 span { color: var(--accent); }
@@ -73,9 +73,30 @@
     .progress-bar { height: 100%; width: 0%; background: var(--accent); transition: width 0.4s ease; }
     @keyframes shutter { 0% { opacity: 0; } 20% { opacity: 0.6; } 100% { opacity: 0; } }
     .flash { position: absolute; inset: 0; background: white; pointer-events: none; animation: shutter 0.4s ease-out forwards; z-index: 10; }
+
+
+
+    /* Metadata grid */
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 12px;
+      width: 100%;
+    }
+    .meta-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 2px;
+      padding: 14px 16px;
+      display: none;
+    }
+    .meta-card.visible { display: block; }
+    .meta-card-label { font-family: 'Space Mono', monospace; font-size: 9px; letter-spacing: 0.2em; color: var(--muted); text-transform: uppercase; margin-bottom: 6px; }
+    .meta-card-value { font-family: 'Space Mono', monospace; font-size: 14px; font-weight: 700; color: var(--accent); }
   </style>
 </head>
 <body>
+
 <header>
   <div class="logo">◉ Frame.Capture</div>
   <div class="status-bar">
@@ -83,12 +104,15 @@
     <span id="statusText">STANDBY</span>
   </div>
 </header>
+
 <main>
   <div class="headline">
     <h1>LIVE <span>CAPTURE</span></h1>
-    <p>// WEBCAM → FRAME → API PIPELINE</p>
+    <p>// WEBCAM → FRAME → FASTAPI PIPELINE</p>
   </div>
+
   <div class="panels">
+    <!-- Live Feed -->
     <div class="panel">
       <div class="panel-header">
         <span class="panel-label">Live Feed</span>
@@ -107,6 +131,8 @@
         </div>
       </div>
     </div>
+
+    <!-- Captured Frame -->
     <div class="panel">
       <div class="panel-header">
         <span class="panel-label">Captured Frame</span>
@@ -125,39 +151,83 @@
       </div>
     </div>
   </div>
+
+  <!-- Controls -->
   <div class="controls">
     <button id="startBtn">▶ Start Camera</button>
     <button id="captureBtn" disabled>⊙ Capture Frame</button>
-    <button id="sendBtn" disabled>↑ Send to API</button>
+    <button id="sendBtn" disabled>↑ Analyze via API</button>
   </div>
+
   <div class="progress-wrap" id="progressWrap">
     <div class="progress-bar" id="progressBar"></div>
   </div>
+
+  <!-- Metadata cards (shown after API response) -->
+  <div class="meta-grid" id="metaGrid">
+    <div class="meta-card" id="cardW">
+      <div class="meta-card-label">Width</div>
+      <div class="meta-card-value" id="metaW">—</div>
+    </div>
+    <div class="meta-card" id="cardH">
+      <div class="meta-card-label">Height</div>
+      <div class="meta-card-value" id="metaH">—</div>
+    </div>
+    <div class="meta-card" id="cardSize">
+      <div class="meta-card-label">File Size</div>
+      <div class="meta-card-value" id="metaSize">—</div>
+    </div>
+    <div class="meta-card" id="cardMode">
+      <div class="meta-card-label">Color Mode</div>
+      <div class="meta-card-value" id="metaMode">—</div>
+    </div>
+    <div class="meta-card" id="cardFormat">
+      <div class="meta-card-label">Format</div>
+      <div class="meta-card-value" id="metaFormat">—</div>
+    </div>
+    <div class="meta-card" id="cardTime">
+      <div class="meta-card-label">Received At</div>
+      <div class="meta-card-value" id="metaTime">—</div>
+    </div>
+  </div>
+
+
+
   <canvas id="canvas"></canvas>
 </main>
+
 <div id="toast"></div>
+
 <script>
-  const video = document.getElementById('video');
-  const canvas = document.getElementById('canvas');
-  const preview = document.getElementById('preview');
-  const startBtn = document.getElementById('startBtn');
-  const captureBtn = document.getElementById('captureBtn');
-  const sendBtn = document.getElementById('sendBtn');
-  const statusDot = document.getElementById('statusDot');
-  const statusText = document.getElementById('statusText');
-  const liveBadge = document.getElementById('liveBadge');
-  const captureBadge = document.getElementById('captureBadge');
-  const videoPlaceholder = document.getElementById('videoPlaceholder');
-  const previewPlaceholder = document.getElementById('previewPlaceholder');
-  const progressWrap = document.getElementById('progressWrap');
-  const progressBar = document.getElementById('progressBar');
-  const previewBody = document.getElementById('previewBody');
-  const toast = document.getElementById('toast');
+  // ── Config ──────────────────────────────────────────────────────────────────
+  const API_ENDPOINT = 'http://localhost:8000/analyze';
+
+  // ── DOM refs ────────────────────────────────────────────────────────────────
+  const video             = document.getElementById('video');
+  const canvas            = document.getElementById('canvas');
+  const preview           = document.getElementById('preview');
+  const startBtn          = document.getElementById('startBtn');
+  const captureBtn        = document.getElementById('captureBtn');
+  const sendBtn           = document.getElementById('sendBtn');
+  const statusDot         = document.getElementById('statusDot');
+  const statusText        = document.getElementById('statusText');
+  const liveBadge         = document.getElementById('liveBadge');
+  const captureBadge      = document.getElementById('captureBadge');
+  const videoPlaceholder  = document.getElementById('videoPlaceholder');
+  const previewPlaceholder= document.getElementById('previewPlaceholder');
+  const progressWrap      = document.getElementById('progressWrap');
+  const progressBar       = document.getElementById('progressBar');
+  const previewBody       = document.getElementById('previewBody');
+  const toast             = document.getElementById('toast');
+
+
+  // meta cards
+  const metaCards = ['cardW','cardH','cardSize','cardMode','cardFormat','cardTime'];
 
   let stream = null;
   let capturedBlob = null;
-  const API_ENDPOINT = '/api/upload'; // ← change to your real endpoint
 
+  // ── Toast ───────────────────────────────────────────────────────────────────
   let toastTimer;
   function showToast(msg, type = '') {
     clearTimeout(toastTimer);
@@ -166,11 +236,13 @@
     toastTimer = setTimeout(() => { toast.className = ''; }, 3500);
   }
 
+  // ── Status ──────────────────────────────────────────────────────────────────
   function setStatus(label, dotClass) {
     statusText.textContent = label;
     statusDot.className = 'dot ' + dotClass;
   }
 
+  // ── Start / Stop Camera ─────────────────────────────────────────────────────
   startBtn.addEventListener('click', async () => {
     if (stream) {
       stream.getTracks().forEach(t => t.stop());
@@ -204,12 +276,14 @@
     }
   });
 
+  // ── Capture Frame ───────────────────────────────────────────────────────────
   captureBtn.addEventListener('click', () => {
     if (!stream) return;
     canvas.width = video.videoWidth || 640;
     canvas.height = video.videoHeight || 480;
     canvas.getContext('2d').drawImage(video, 0, 0);
 
+    // Shutter flash
     const flash = document.createElement('div');
     flash.className = 'flash';
     previewBody.appendChild(flash);
@@ -217,57 +291,82 @@
 
     canvas.toBlob(blob => {
       capturedBlob = blob;
-      const url = URL.createObjectURL(blob);
-      preview.src = url;
+      preview.src = URL.createObjectURL(blob);
       preview.style.display = 'block';
       previewPlaceholder.style.display = 'none';
       sendBtn.disabled = false;
       captureBadge.textContent = 'READY';
       captureBadge.className = 'panel-badge ready';
       setStatus('CAPTURED', 'captured');
-      showToast('Frame captured', 'success');
+      showToast('Frame captured — ready to send', 'success');
     }, 'image/jpeg', 0.92);
   });
 
+  // ── Send to FastAPI ─────────────────────────────────────────────────────────
   sendBtn.addEventListener('click', async () => {
     if (!capturedBlob) return;
-    const formData = new FormData();
-    formData.append('image', capturedBlob, `capture_${Date.now()}.jpg`);
-    formData.append('timestamp', new Date().toISOString());
 
+    const filename = `capture_${Date.now()}.jpg`;
+    const formData = new FormData();
+    formData.append('image', capturedBlob, filename);
+
+    // UI: start
     progressWrap.classList.add('visible');
     progressBar.style.width = '0%';
+    progressBar.style.background = 'var(--accent)';
     sendBtn.disabled = true;
-    setStatus('UPLOADING', '');
+    setStatus('UPLOADING…', '');
 
+    metaCards.forEach(id => document.getElementById(id).classList.remove('visible'));
+
+    // Simulate progress
     let prog = 0;
     const interval = setInterval(() => {
-      prog = Math.min(prog + Math.random() * 15, 85);
+      prog = Math.min(prog + Math.random() * 18, 85);
       progressBar.style.width = prog + '%';
-    }, 200);
+    }, 180);
 
     try {
-      const res = await fetch(API_ENDPOINT, { method: 'POST', body: formData });
+      const res = await fetch(API_ENDPOINT, {
+        method: 'POST',
+        body: formData,
+      });
+
       clearInterval(interval);
       progressBar.style.width = '100%';
+
+      const data = await res.json();
+
       if (res.ok) {
-        showToast('Image uploaded — ' + res.status, 'success');
+
+        document.getElementById('metaW').textContent     = data.image?.width + ' px';
+        document.getElementById('metaH').textContent     = data.image?.height + ' px';
+        document.getElementById('metaSize').textContent  = (data.file?.size_bytes / 1024).toFixed(1) + ' KB';
+        document.getElementById('metaMode').textContent  = data.image?.mode || '—';
+        document.getElementById('metaFormat').textContent= data.image?.format || '—';
+        document.getElementById('metaTime').textContent  = data.received_at
+          ? new Date(data.received_at).toLocaleTimeString()
+          : '—';
+        metaCards.forEach(id => document.getElementById(id).classList.add('visible'));
+
+        captureBadge.textContent = 'SENT ✓';
         setStatus('SENT ✓', 'captured');
-        captureBadge.textContent = 'SENT';
+        showToast('Image analyzed by API ✓', 'success');
       } else {
-        throw new Error('HTTP ' + res.status);
+        throw new Error(data.detail || 'HTTP ' + res.status);
       }
+
     } catch (err) {
       clearInterval(interval);
-      progressBar.style.width = '100%';
       progressBar.style.background = 'var(--danger)';
-      if (err.message.includes('Failed to fetch') || API_ENDPOINT === '/api/upload') {
-        showToast('Demo mode — no real endpoint configured', 'error');
-        setStatus('DEMO MODE', '');
-      } else {
-        showToast('Upload failed: ' + err.message, 'error');
-        setStatus('ERROR', '');
-      }
+      progressBar.style.width = '100%';
+
+      const isNetworkErr = err.message.includes('Failed to fetch') || err.message.includes('NetworkError');
+      const msg = isNetworkErr
+        ? 'Cannot reach API. Is FastAPI running on port 8000?'
+        : 'Error: ' + err.message;
+
+      showToast(msg, 'error');
     } finally {
       setTimeout(() => {
         progressWrap.classList.remove('visible');
