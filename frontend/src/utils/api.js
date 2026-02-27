@@ -1,7 +1,7 @@
 // src/utils/api.js
 // Central API client for Interactive Bin backend
 
-const BASE = process.env.REACT_APP_API_URL || "http://localhost:8000";
+const BASE = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
 /**
  * Send captured image blob to backend for full analysis.
