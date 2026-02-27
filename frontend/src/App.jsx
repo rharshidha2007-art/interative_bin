@@ -1,8 +1,22 @@
 import { useState } from "react"
+<<<<<<< HEAD
 import CameraPage from "./pages/CameraPage"
 import DashboardPage from "./pages/DashboardPage"
 
 // Mock data for demo mode (when backend is not running)
+=======
+import { AuthProvider, useAuth } from "./context/AuthContext"
+import LoginPage         from "./pages/LoginPage"
+import CameraPage        from "./pages/CameraPage"
+import DashboardPage     from "./pages/DashboardPage"
+import AdminDashboard    from "./pages/AdminDashboard"
+import UserDashboard     from "./pages/UserDashboard"
+import ScannerPage       from "./pages/ScannerPage"
+import LanguageSetupPage from "./pages/LanguageSetupPage"
+import SettingsPage      from "./pages/SettingsPage"
+
+// ── Mock data for demo mode (when backend is not running) ─────────────────────
+>>>>>>> 3879e0d (kinda proto?)
 const MOCK_DATA = {
   status:"success",
   file:{saved_as:"demo.jpg",size_bytes:138000},
@@ -52,6 +66,10 @@ const MOCK_DATA = {
   received_at: new Date().toISOString()
 }
 
+<<<<<<< HEAD
+=======
+// ── Analyzing spinner ─────────────────────────────────────────────────────────
+>>>>>>> 3879e0d (kinda proto?)
 function AnalyzingScreen() {
   return (
     <div className="min-h-screen bg-[#030712] flex items-center justify-center">
@@ -74,11 +92,88 @@ function AnalyzingScreen() {
   )
 }
 
+<<<<<<< HEAD
 export default function App() {
   const [page, setPage] = useState("camera")
   const [capturedImage, setCapturedImage] = useState(null)
   const [analysisData, setAnalysisData] = useState(null)
 
+=======
+// ── Session restore loading screen ────────────────────────────────────────────
+function LoadingScreen() {
+  return (
+    <div style={{
+      minHeight:"100vh", background:"#030712",
+      display:"flex", alignItems:"center", justifyContent:"center",
+      flexDirection:"column", gap:16,
+    }}>
+      <div style={{ fontSize:40 }}>♻️</div>
+      <div style={{ color:"#475569", fontSize:13, fontFamily:"sans-serif" }}>Loading...</div>
+    </div>
+  )
+}
+
+// ── Bottom navigation bar ─────────────────────────────────────────────────────
+function BottomNav({ page, setPage }) {
+  const btnStyle = (active) => ({
+    flex: 1,
+    padding: "12px 0",
+    background: "none",
+    border: "none",
+    cursor: "pointer",
+    display: "flex",
+    flexDirection: "column",
+    alignItems: "center",
+    gap: "4px",
+    color: active ? "#4ade80" : "#475569",
+    fontSize: "11px",
+    fontWeight: active ? "bold" : "normal",
+    transition: "color 0.2s"
+  })
+
+  return (
+    <div style={{
+      position: "fixed",
+      bottom: 0,
+      left: "50%",
+      transform: "translateX(-50%)",
+      width: "100%",
+      maxWidth: "600px",
+      background: "#0a0f1e",
+      borderTop: "1px solid #1e293b",
+      display: "flex",
+      zIndex: 100
+    }}>
+      <button style={btnStyle(page === "home")} onClick={() => setPage("home")}>
+        <span style={{ fontSize: "20px" }}>🏠</span>
+        Home
+      </button>
+      <button style={btnStyle(page === "camera" || page === "scan_result")} onClick={() => setPage("camera")}>
+        <span style={{ fontSize: "20px" }}>📷</span>
+        Camera
+      </button>
+      <button style={btnStyle(page === "scanner")} onClick={() => setPage("scanner")}>
+        <span style={{ fontSize: "20px" }}>🤖</span>
+        AI Scan
+      </button>
+      <button style={btnStyle(page === "settings")} onClick={() => setPage("settings")}>
+        <span style={{ fontSize: "20px" }}>⚙️</span>
+        Settings
+      </button>
+    </div>
+  )
+}
+
+// ── Inner app — has access to AuthContext ─────────────────────────────────────
+function AppInner() {
+  const { user, isLoggedIn, needsLanguage, loading, logout } = useAuth()
+
+  const [page,          setPage]          = useState("home")
+  const [capturedImage, setCapturedImage] = useState(null)
+  const [analysisData,  setAnalysisData]  = useState(null)
+
+  // ── Camera / Analyze ────────────────────────────────────────────────────────
+>>>>>>> 3879e0d (kinda proto?)
   const handleCapture = (imageBlob, imageUrl) => {
     setCapturedImage({ blob: imageBlob, url: imageUrl })
     setPage("analyzing")
@@ -97,6 +192,7 @@ export default function App() {
         const data = await res.json()
         setAnalysisData(data)
       } else {
+<<<<<<< HEAD
         // Backend returned error — use mock data
         setAnalysisData(MOCK_DATA)
       }
@@ -107,6 +203,15 @@ export default function App() {
     } finally {
       // Always go to dashboard, never get stuck
       setPage("dashboard")
+=======
+        setAnalysisData(MOCK_DATA)
+      }
+    } catch (err) {
+      console.log("Backend not available, using demo data")
+      setAnalysisData(MOCK_DATA)
+    } finally {
+      setPage("scan_result")
+>>>>>>> 3879e0d (kinda proto?)
     }
   }
 
@@ -116,7 +221,97 @@ export default function App() {
     setPage("camera")
   }
 
+<<<<<<< HEAD
   if (page === "camera")    return <CameraPage onCapture={handleCapture} />
   if (page === "analyzing") return <AnalyzingScreen />
   if (page === "dashboard") return <DashboardPage data={analysisData} image={capturedImage} onRescan={handleRescan} />
+=======
+  const handleLogout = () => {
+    logout()              // clears token + user + preferences from AuthContext
+    setPage("home")
+    setCapturedImage(null)
+    setAnalysisData(null)
+  }
+
+  // ── Guard 1: Restoring session from token ───────────────────────────────────
+  if (loading) return <LoadingScreen />
+
+  // ── Guard 2: Not logged in → Login screen ───────────────────────────────────
+  // NOTE: LoginPage now uses AuthContext.login() — no need for onLogin prop
+  if (!isLoggedIn) return <LoginPage />
+
+  // ── Guard 3: First-time login → Language setup (only shown ONCE ever) ───────
+  if (needsLanguage) return <LanguageSetupPage />
+
+  // ── Guard 4: Settings page (full screen, but keeps bottom nav) ──────────────
+  if (page === "settings") return (
+    <>
+      <SettingsPage onBack={() => setPage("home")} />
+      <BottomNav page={page} setPage={setPage} />
+    </>
+  )
+
+  // ── Guard 5: Analyzing spinner (no bottom nav) ──────────────────────────────
+  if (page === "analyzing") return <AnalyzingScreen />
+
+  // ── Render main pages ───────────────────────────────────────────────────────
+  const isAdmin = user?.role === "admin"
+
+  const renderPage = () => {
+    if (page === "scan_result") return (
+      <div style={{ paddingBottom:"70px" }}>
+        <DashboardPage data={analysisData} image={capturedImage} onRescan={handleRescan} />
+      </div>
+    )
+
+    if (page === "camera") return (
+      <div style={{ paddingBottom:"70px" }}>
+        <CameraPage onCapture={handleCapture} />
+      </div>
+    )
+
+    if (page === "scanner") return (
+      <div style={{ paddingBottom:"70px" }}>
+        <ScannerPage />
+      </div>
+    )
+
+    // Home → role-based dashboard
+    if (isAdmin) return (
+      <div style={{ paddingBottom:"70px" }}>
+        <AdminDashboard
+          user={user}
+          onLogout={handleLogout}
+          onGoToScanner={() => setPage("scanner")}
+        />
+      </div>
+    )
+
+    return (
+      <div style={{ paddingBottom:"70px" }}>
+        <UserDashboard
+          user={user}
+          onLogout={handleLogout}
+          onGoToScanner={() => setPage("scanner")}
+        />
+      </div>
+    )
+  }
+
+  return (
+    <>
+      {renderPage()}
+      <BottomNav page={page} setPage={setPage} />
+    </>
+  )
+}
+
+// ── Root export — wraps everything in AuthProvider ────────────────────────────
+export default function App() {
+  return (
+    <AuthProvider>
+      <AppInner />
+    </AuthProvider>
+  )
+>>>>>>> 3879e0d (kinda proto?)
 }

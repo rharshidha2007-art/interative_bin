@@ -1,6 +1,10 @@
 // src/utils/api.js
 // Central API client for Interactive Bin backend
 
+<<<<<<< HEAD
+=======
+// ✅ Vite uses import.meta.env instead of process.env
+>>>>>>> 3879e0d (kinda proto?)
 const BASE = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
 /**
